@@ -28,11 +28,11 @@ def init_db():
     # Create a 'rides' table if it doesn't already exist
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS rides (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,  -- Auto-generated unique ID for each ride
+            id INTEGER PRIMARY KEY AUTOINCREMENT,  -- Auto-generated unique ID
             platform TEXT NOT NULL,                -- e.g., 'Rapido' or 'Uber'
-            earnings REAL NOT NULL,                -- Amount earned from the ride
-            fuel_cost REAL NOT NULL,               -- Fuel spent on the ride
-            net_profit REAL NOT NULL               -- Calculated profit (earnings - fuel_cost)
+            earnings REAL NOT NULL,                -- Amount earned
+            fuel_cost REAL NOT NULL,               -- Fuel spent
+            net_profit REAL NOT NULL               -- No comma after the last column
         )
     """)
 
@@ -76,21 +76,30 @@ def add_ride(ride: RideInput):
         "net_profit": net_profit
     }
 
-@app.get("/rides")  # Creates a GET endpoint at /rides to fetch all saved rides
-def get_rides():
+from typing import Optional  # Lets a query parameter be optional
+
+@app.get("/rides")  # Works for both /rides AND /rides?platform=Rapido
+def get_rides(platform: Optional[str] = None):
     conn = sqlite3.connect("ridepulse.db")  # Open connection to ridepulse.db
-    conn.row_factory = sqlite3.Row          # Lets us access columns by name (like a dictionary)
+    conn.row_factory = sqlite3.Row          # Lets us access columns by name
     cursor = conn.cursor()                  # Create cursor to run SQL
 
-    # Grab every row from the 'rides' table
-    cursor.execute("SELECT * FROM rides")
-    rows = cursor.fetchall()  # Fetch all matching rows into a list
+    if platform:
+        # If the user passed a platform, filter rows matching it (case-insensitive)
+        cursor.execute(
+            "SELECT * FROM rides WHERE LOWER(platform) = LOWER(?)",
+            (platform,)
+        )
+    else:
+        # If no platform was passed, return all rides
+        cursor.execute("SELECT * FROM rides")
 
-    conn.close()  # Close the database connection
+    rows = cursor.fetchall()  # Fetch all matching rows
+    conn.close()              # Close the database connection
 
-    # Convert each SQLite Row into a normal Python dictionary for JSON output
+    # Convert each row to a Python dictionary and return as JSON
     rides = [dict(row) for row in rows]
-    return {"rides": rides}  # Send back all saved rides as JSON
+    return {"rides": rides}
 
 @app.get("/summary")  # Creates a GET endpoint at /summary for totals
 def get_summary():
