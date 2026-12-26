@@ -212,7 +212,7 @@ def get_summary(current_user: str = Depends(get_current_user)):
             COALESCE(SUM(net_profit), 0)
         FROM rides
     """)
-    row = cursor.fetchone()  # Grab the single summary row of totals
+    row = cursor.fetchone()  # Grab the single summary row of totals 
 
     conn.close()  # Close the database connection
 
